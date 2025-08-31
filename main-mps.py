@@ -270,7 +270,7 @@ class MPSOPOSimulator(OPOSimulator):
                         
                         # Save data at specified round trips
                         if round_trip in save_round_trips:
-                            self.solver._save_round_trip_data(round_trip)
+                            self.solver._save_round_trip_data(round_trip, self.mps_optimizer.output_dir)
                         
                         # Validate simulation state
                         if round_trip % (num_round_trips // 10) == 0:

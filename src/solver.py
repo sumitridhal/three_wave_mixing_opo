@@ -323,10 +323,15 @@ class Solver(Generic[CrystalType]):
                 self.fields.Ai, self.cavity.trt
             )
     
-    def _save_round_trip_data(self, round_trip: int):
-        """Save data for a specific round trip."""
+    def _save_round_trip_data(self, round_trip: int, output_dir: str = "output"):
+        """Save data for a specific round trip.
+        
+        Args:
+            round_trip: The round trip number
+            output_dir: Directory path for saving data (default: "output")
+        """
         prefix = f"output_roundtrip_{round_trip:04d}"
-        self.fields.save_fields(prefix)
+        self.fields.save_fields(prefix, output_dir)
     
     def get_simulation_info(self) -> dict:
         """Get comprehensive simulation information."""

@@ -253,29 +253,35 @@ class EFields(Generic[CrystalType]):
         
         print(f"  Fields normalized to {target_power:.3e} W")
     
-    def save_fields(self, filename_prefix: str):
+    def save_fields(self, filename_prefix: str, output_dir: str = "output"):
         """
         Save field data to files.
         
         Args:
             filename_prefix: Prefix for output filenames
+            output_dir: Directory path for saving data (default: "output")
         """
+        import os
+        
+        # Create output directory if it doesn't exist
+        os.makedirs(output_dir, exist_ok=True)
+        
         # Save pump field
-        torch.save(torch.real(self.Ap), f"{filename_prefix}_pump_real.pt")
-        torch.save(torch.imag(self.Ap), f"{filename_prefix}_pump_imag.pt")
+        torch.save(torch.real(self.Ap), os.path.join(output_dir, f"{filename_prefix}_pump_real.pt"))
+        torch.save(torch.imag(self.Ap), os.path.join(output_dir, f"{filename_prefix}_pump_imag.pt"))
         
         # Save signal field
-        torch.save(torch.real(self.As), f"{filename_prefix}_signal_real.pt")
-        torch.save(torch.imag(self.As), f"{filename_prefix}_signal_imag.pt")
+        torch.save(torch.real(self.As), os.path.join(output_dir, f"{filename_prefix}_signal_real.pt"))
+        torch.save(torch.imag(self.As), os.path.join(output_dir, f"{filename_prefix}_signal_imag.pt"))
         
         # Save idler field
-        torch.save(torch.real(self.Ai), f"{filename_prefix}_idler_real.pt")
-        torch.save(torch.imag(self.Ai), f"{filename_prefix}_idler_imag.pt")
+        torch.save(torch.real(self.Ai), os.path.join(output_dir, f"{filename_prefix}_idler_real.pt"))
+        torch.save(torch.imag(self.Ai), os.path.join(output_dir, f"{filename_prefix}_idler_imag.pt"))
         
         # Save time vector
-        torch.save(self.t, f"{filename_prefix}_time.pt")
+        torch.save(self.t, os.path.join(output_dir, f"{filename_prefix}_time.pt"))
         
-        print(f"  Fields saved with prefix: {filename_prefix}")
+        print(f"  Fields saved with prefix: {filename_prefix} in directory: {output_dir}")
     
     def load_fields(self, filename_prefix: str):
         """

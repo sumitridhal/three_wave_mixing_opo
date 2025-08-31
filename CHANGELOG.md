@@ -5,15 +5,60 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.2] - 2025-01-31
 
-### Planned
+### Added
+- **Platform-Specific Applications**: Created dedicated main applications for different platforms
+  - `main-mps.py`: Apple MPS (Metal Performance Shaders) optimized application
+  - `main-cuda.py`: NVIDIA CUDA GPU optimized application
+- **Output Directory Management**: Organized simulation outputs by platform
+  - `output/mps/`: MPS simulation results and data
+  - `output/cuda/`: CUDA simulation results and data
+  - Structured subdirectories for fields, crystals, cavity, simulation, and plots
+- **Enhanced Progress Tracking**: Integrated `tqdm` progress bars for better user experience
+  - Real-time progress visualization with ETA and rate information
+  - Platform-specific color coding (green for MPS, blue for CUDA)
+  - Progress updates synchronized with simulation round trips
 
-- [ ] Additional crystal types (PPLN, OPGaP, ZGP) implementation
-- [ ] Advanced visualization and plotting tools
-- [ ] Machine learning integration for parameter optimization
-- [ ] Multi-dimensional simulation support
-- [ ] Cloud deployment support
+### Changed
+- **MPS Application**: Renamed from M3 Pro specific to general MPS optimization
+  - Updated class names: `M3ProOptimizer` → `MPSOptimizer`
+  - Updated class names: `M3ProOPOSimulator` → `MPSOPOSimulator`
+  - General MPS device detection and optimization
+- **CUDA Application**: Enhanced CUDA-specific optimizations
+  - GPU memory management and optimization
+  - CUDA-specific tensor operations and device setup
+  - Enhanced error handling for CUDA operations
+
+### Fixed
+- **Solver Integration**: Fixed solver initialization issues in platform-specific applications
+  - Added automatic solver setup before simulation execution
+  - Proper method overriding for progress tracking integration
+  - Fixed attribute access errors in simulation loops
+- **Progress Bar Integration**: Resolved tqdm progress bar synchronization issues
+  - Custom simulation loop with proper progress updates
+  - Fixed method replacement and restoration
+  - Synchronized progress tracking with internal simulation state
+
+### Technical Improvements
+- **Memory Management**: Enhanced platform-specific memory optimization
+  - MPS memory fraction control and cache clearing
+  - CUDA memory allocation and garbage collection
+  - System memory monitoring and optimization
+- **Output Organization**: Structured data storage and metadata
+  - JSON-based simulation result storage
+  - Platform-specific metadata inclusion
+  - Timestamped file naming for result tracking
+
+### Performance
+- **Platform Optimization**: Leveraged platform-specific hardware capabilities
+  - MPS: Metal Performance Shaders for Apple Silicon
+  - CUDA: NVIDIA GPU acceleration and memory management
+  - Optimized tensor operations for each platform
+- **Progress Visualization**: Enhanced user experience with real-time feedback
+  - Visual progress bars with performance metrics
+  - Memory usage monitoring during simulation
+  - Platform-specific performance reporting
 
 ## [1.0.1] - 2025-08-31
 

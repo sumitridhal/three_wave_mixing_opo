@@ -234,16 +234,6 @@ class CudaOPOSimulator(OPOSimulator):
             print("Setting up solver...")
             self.setup_solver()
         
-        # Create tqdm progress bar for CUDA simulation
-        progress_bar = tqdm(
-            total=num_round_trips,
-            desc="🚀 CUDA Simulation",
-            unit="rounds",
-            bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]",
-            ncols=100,
-            colour='blue'
-        )
-        
         start_time = time.time()
         
         try:
@@ -288,9 +278,6 @@ class CudaOPOSimulator(OPOSimulator):
                                 print(f"Simulation failed at round trip {round_trip}")
                                 break
                         
-                        # Update tqdm progress bar
-                        progress_bar.update(1)
-                        
                         # Update internal progress tracker
                         progress.update()
             
@@ -302,10 +289,6 @@ class CudaOPOSimulator(OPOSimulator):
             
             # Restore original method
             self.solver.run_opo = original_run_opo
-            
-            # Update progress bar to completion
-            progress_bar.n = num_round_trips
-            progress_bar.refresh()
             
             end_time = time.time()
             total_time = end_time - start_time
@@ -334,9 +317,6 @@ class CudaOPOSimulator(OPOSimulator):
             print(f"❌ Simulation failed: {e}")
             return {'error': str(e)}
         finally:
-            # Close progress bar
-            progress_bar.close()
-            
             # Cleanup and memory optimization
             self.cuda_optimizer.optimize_memory()
     

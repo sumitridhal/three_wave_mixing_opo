@@ -140,10 +140,10 @@ class EFields(Generic[CrystalType]):
         self.As = As0 * torch.ones(SIZE, dtype=torch.complex64, device=DEVICE)
         self.Ai = Ai0 * torch.ones(SIZE, dtype=torch.complex64, device=DEVICE)
         
-        print(f"CW fields initialized with power {power} W")
-        print(f"  Pump amplitude: {Ap0:.3e} V/μm")
-        print(f"  Signal amplitude: {As0:.3e} V/μm")
-        print(f"  Idler amplitude: {Ai0:.3e} V/μm")
+        # print(f"CW fields initialized with power {power} W")
+        # print(f"  Pump amplitude: {Ap0:.3e} V/μm")
+        # print(f"  Signal amplitude: {As0:.3e} V/μm")
+        # print(f"  Idler amplitude: {Ai0:.3e} V/μm")
 
     def gaussian_field(self, power: float, fwhm: float) -> None:
         """Initialize Gaussian pulse fields.

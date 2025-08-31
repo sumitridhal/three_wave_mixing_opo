@@ -22,12 +22,12 @@ def read_requirements():
 setup(
     name="three-wave-mixing-opo",
     version="1.0.0",
-    author="Alfredo Daniel Sanchez (CUDA) -> Python Conversion",
-    author_email="alfredo.daniel.sanchez@gmail.com",
+    author="Alfredo Daniel Sanchez (CUDA), Sumit Ridhal (Python)",
+    author_email="sumitridhal@gmail.com",
     description="Python implementation of Three-Wave Mixing OPO simulation",
     long_description=read_readme(),
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/three-wave-mixing-v2",
+    url="https://github.com/sumitridhal/three-wave-mixing-opo",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 5 - Production/Stable",
@@ -93,9 +93,9 @@ setup(
         "runge-kutta",
     ],
     project_urls={
-        "Bug Reports": "https://github.com/yourusername/three-wave-mixing-v2/issues",
-        "Source": "https://github.com/yourusername/three-wave-mixing-v2",
-        "Documentation": "https://github.com/yourusername/three-wave-mixing-v2#readme",
+        "Bug Reports": "https://github.com/sumitridhal/three-wave-mixing-opo/issues",
+        "Source": "https://github.com/sumitridhal/three-wave-mixing-opo",
+        "Documentation": "https://github.com/sumitridhal/three-wave-mixing-opo#readme",
     },
     test_suite='tests',
     tests_require=[

@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)](https://pytorch.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Beta-orange.svg)](https://github.com/yourusername/three-wave-mixing-v2)
+[![Status](https://img.shields.io/badge/Status-Beta-orange.svg)](https://github.com/yourusername/three-wave-mixing-opo)
 
 A high-performance Python implementation of the **Three-Wave Mixing Optical Parametric Oscillator (OPO)** simulation using PyTorch, JIT compilation, and GPU acceleration. This project ports the original CUDA implementation to Python while maintaining physics accuracy and adding significant development benefits.
 
@@ -40,8 +40,8 @@ A high-performance Python implementation of the **Three-Wave Mixing Optical Para
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/three-wave-mixing-v2.git
-cd three-wave-mixing-v2
+git clone https://github.com/yourusername/three-wave-mixing-opo.git
+cd three-wave-mixing-opo
 
 # Install dependencies
 pip install -r requirements.txt
@@ -74,7 +74,7 @@ docker run -it --gpus all yourusername/opo-sim:latest
 ## 🏗️ Project Structure
 
 ```
-three-wave-mixing-v2/
+three-wave-mixing-opo/
 ├── src/                          # Main source code
 │   ├── __init__.py              # Package initialization
 │   ├── simulator.py             # Main simulator class
@@ -436,9 +436,9 @@ torch.set_printoptions(precision=10)
 
 ### Getting Help
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/three-wave-mixing-v2/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/three-wave-mixing-v2/discussions)
-- **Documentation**: [Wiki](https://github.com/yourusername/three-wave-mixing-v2/wiki)
+- **Issues**: [GitHub Issues](https://github.com/yourusername/three-wave-mixing-opo/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/yourusername/three-wave-mixing-opo/discussions)
+- **Documentation**: [Wiki](https://github.com/yourusername/three-wave-mixing-opo/wiki)
 - **Email**: [Contact Maintainers](mailto:maintainers@example.com)
 
 ## 🤝 Contributing

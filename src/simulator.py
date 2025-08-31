@@ -388,23 +388,50 @@ class OPOSimulator(Generic[CrystalType]):
         """Clean up resources and free memory."""
         print(f"\nCleaning up resources...")
         
-        # Clear tensors
-        if self.fields:
-            del self.fields.Ap, self.fields.As, self.fields.Ai
-            del self.fields.Awp, self.fields.Aws, self.fields.Awi
-            del self.fields.t, self.fields.w
-        
-        if self.solver:
-            del self.solver.k1p, self.solver.k2p, self.solver.k3p, self.solver.k4p
-            del self.solver.k1s, self.solver.k2s, self.solver.k3s, self.solver.k4s
-            del self.solver.k1i, self.solver.k2i, self.solver.k3i, self.solver.k4i
-            del self.solver.auxp, self.solver.auxs, self.solver.auxi
-        
-        # Clear memory cache
-        memory_manager.clear_cache()
+        try:
+            # Clear tensors safely
+            if hasattr(self, 'fields') and self.fields is not None:
+                if hasattr(self.fields, 'Ap') and self.fields.Ap is not None:
+                    del self.fields.Ap
+                if hasattr(self.fields, 'As') and self.fields.As is not None:
+                    del self.fields.As
+                if hasattr(self.fields, 'Ai') and self.fields.Ai is not None:
+                    del self.fields.Ai
+                if hasattr(self.fields, 'Awp') and self.fields.Awp is not None:
+                    del self.fields.Awp
+                if hasattr(self.fields, 'Aws') and self.fields.Aws is not None:
+                    del self.fields.Aws
+                if hasattr(self.fields, 'Awi') and self.fields.Awi is not None:
+                    del self.fields.Awi
+                if hasattr(self.fields, 't') and self.fields.t is not None:
+                    del self.fields.t
+                if hasattr(self.fields, 'w') and self.fields.w is not None:
+                    del self.fields.w
+            
+            if hasattr(self, 'solver') and self.solver is not None:
+                # Clear solver tensors safely
+                solver_attrs = ['k1p', 'k2p', 'k3p', 'k4p', 'k1s', 'k2s', 'k3s', 'k4s', 
+                               'k1i', 'k2i', 'k3i', 'k4i', 'auxp', 'auxs', 'auxi']
+                for attr in solver_attrs:
+                    if hasattr(self.solver, attr) and getattr(self.solver, attr) is not None:
+                        delattr(self.solver, attr)
+            
+            # Clear memory cache
+            if 'memory_manager' in globals():
+                memory_manager.clear_cache()
+            
+        except Exception as e:
+            # Silently handle cleanup errors
+            pass
         
         print(f"Cleanup completed")
     
     def __del__(self):
         """Destructor to ensure cleanup."""
-        self.cleanup()
+        try:
+            # Only cleanup if the object is still valid
+            if hasattr(self, 'fields') or hasattr(self, 'solver'):
+                self.cleanup()
+        except:
+            # Silently ignore any errors during destruction
+            pass

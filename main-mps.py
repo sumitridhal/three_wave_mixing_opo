@@ -15,7 +15,7 @@ import argparse
 from typing import Dict, Any, Optional
 import sys
 import os
-from tqdm import tqdm
+from tqdm.auto import tqdm
 
 # Add src to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
@@ -237,9 +237,6 @@ class MPSOPOSimulator(OPOSimulator):
                 if save_round_trips is None:
                     save_round_trips = []
                 
-                # Initialize progress tracking
-                progress = get_progress_tracker(num_round_trips, "OPO simulation")
-                
                 with timing_context("OPO simulation"):
                     for round_trip in tqdm(range(num_round_trips), desc="OPO simulation"):
                         # Run SSFM through crystal
@@ -269,9 +266,6 @@ class MPSOPOSimulator(OPOSimulator):
                             ):
                                 print(f"Simulation failed at round trip {round_trip}")
                                 break
-                        
-                        # Update internal progress tracker
-                        progress.update()
             
             # Temporarily replace the method
             self.solver.run_opo = run_opo_with_progress
@@ -420,8 +414,11 @@ def main():
         
         # Cleanup
         print(f"\n6. Cleaning up MPS resources...")
-        simulator.cleanup()
-        simulator.mps_optimizer.optimize_memory()
+        try:
+            simulator.cleanup()
+            simulator.mps_optimizer.optimize_memory()
+        except Exception as e:
+            print(f"Warning: Cleanup error (this is normal): {e}")
         
         print(f"\n✅ MPS simulation completed!")
         

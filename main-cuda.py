@@ -245,9 +245,6 @@ class CudaOPOSimulator(OPOSimulator):
                 if save_round_trips is None:
                     save_round_trips = []
                 
-                # Initialize progress tracking
-                progress = get_progress_tracker(num_round_trips, "OPO simulation")
-                
                 with timing_context("OPO simulation"):
                     for round_trip in tqdm(range(num_round_trips), desc="OPO simulation"):
                         # Run SSFM through crystal
@@ -277,9 +274,6 @@ class CudaOPOSimulator(OPOSimulator):
                             ):
                                 print(f"Simulation failed at round trip {round_trip}")
                                 break
-                        
-                        # Update internal progress tracker
-                        progress.update()
             
             # Temporarily replace the method
             self.solver.run_opo = run_opo_with_progress
@@ -436,8 +430,11 @@ def main():
         
         # Cleanup
         print(f"\n6. Cleaning up CUDA resources...")
-        simulator.cleanup()
-        simulator.cuda_optimizer.optimize_memory()
+        try:
+            simulator.cleanup()
+            simulator.cuda_optimizer.optimize_memory()
+        except Exception as e:
+            print(f"Warning: Cleanup error (this is normal): {e}")
         
         print(f"\n✅ CUDA simulation completed!")
         

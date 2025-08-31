@@ -30,8 +30,8 @@ We welcome various types of contributions:
 1. **Fork the repository**
 
    ```bash
-   git clone https://github.com/YOUR_USERNAME/three-wave-mixing-v2.git
-   cd three-wave-mixing-v2
+   git clone https://github.com/YOUR_USERNAME/three-wave-mixing-opo.git
+   cd three-wave-mixing-opo
    ```
 
 2. **Create a virtual environment**
@@ -361,7 +361,7 @@ Create `.vscode/settings.json`:
 
 ```bash
 # If you get import errors, ensure you're in the right directory
-cd three-wave-mixing-v2
+cd three-wave-mixing-opo
 pip install -e .
 
 # Or add the src directory to PYTHONPATH

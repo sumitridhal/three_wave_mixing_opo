@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 from src.simulator import OPOSimulator
 from src.crystals import MgOsPPLT
 from src.lib.constants import *
-from src.lib.utils import timing_context, MemoryManager, ProgressTracker
+from src.lib.utils import timing_context, MemoryManager, ProgressTracker, get_progress_tracker, validate_simulation_state
 
 
 class CudaOptimizer:
@@ -229,6 +229,11 @@ class CudaOPOSimulator(OPOSimulator):
         # Memory optimization before simulation
         self.cuda_optimizer.optimize_memory()
         
+        # Ensure solver is set up
+        if self.solver is None:
+            print("Setting up solver...")
+            self.setup_solver()
+        
         # Create tqdm progress bar for CUDA simulation
         progress_bar = tqdm(
             total=num_round_trips,
@@ -242,8 +247,61 @@ class CudaOPOSimulator(OPOSimulator):
         start_time = time.time()
         
         try:
+            # Override the solver's run_opo method to use our progress bar
+            original_run_opo = self.solver.run_opo
+            
+            def run_opo_with_progress(save_round_trips=None):
+                """Custom run_opo method with tqdm progress bar."""
+                if save_round_trips is None:
+                    save_round_trips = []
+                
+                # Initialize progress tracking
+                progress = get_progress_tracker(num_round_trips, "OPO simulation")
+                
+                with timing_context("OPO simulation"):
+                    for round_trip in range(num_round_trips):
+                        # Run SSFM through crystal
+                        self.solver.ssfm()
+                        
+                        # Apply intracavity elements
+                        if self.cavity:
+                            self.solver._apply_intracavity_elements()
+                            
+                            # Apply boundary conditions for resonant fields
+                            if self.fields.res_fields[1]:  # Signal resonant
+                                self.fields.As = self.cavity.apply_reflectivity(self.fields.As)
+                            if self.fields.res_fields[2]:  # Idler resonant
+                                self.fields.Ai = self.cavity.apply_reflectivity(self.fields.Ai)
+                            
+                            # Repump with continuous wave
+                            self.fields.cw_field(self.fields.power)
+                        
+                        # Save data at specified round trips
+                        if round_trip in save_round_trips:
+                            self.solver._save_round_trip_data(round_trip)
+                        
+                        # Validate simulation state
+                        if round_trip % (num_round_trips // 10) == 0:
+                            if not validate_simulation_state(
+                                self.fields.Ap, self.fields.As, self.fields.Ai, round_trip
+                            ):
+                                print(f"Simulation failed at round trip {round_trip}")
+                                break
+                        
+                        # Update tqdm progress bar
+                        progress_bar.update(1)
+                        
+                        # Update internal progress tracker
+                        progress.update()
+            
+            # Temporarily replace the method
+            self.solver.run_opo = run_opo_with_progress
+            
             # Run simulation with tqdm progress tracking
             results = self.run_opo(save_round_trips=list(range(0, num_round_trips, save_interval)))
+            
+            # Restore original method
+            self.solver.run_opo = original_run_opo
             
             # Update progress bar to completion
             progress_bar.n = num_round_trips

@@ -82,7 +82,7 @@ class MPSOptimizer:
         
         # Add metadata
         data['metadata'] = {
-            'platform': 'MPS (MPS)',
+            'platform': 'MPS',
             'timestamp': datetime.now().isoformat(),
             'device': str(self.device),
             'memory_info': self.get_memory_info()
@@ -251,7 +251,7 @@ class MPSOPOSimulator(OPOSimulator):
                 progress = get_progress_tracker(num_round_trips, "OPO simulation")
                 
                 with timing_context("OPO simulation"):
-                    for round_trip in range(num_round_trips):
+                    for round_trip in tqdm(range(num_round_trips), desc="OPO simulation"):
                         # Run SSFM through crystal
                         self.solver.ssfm()
                         

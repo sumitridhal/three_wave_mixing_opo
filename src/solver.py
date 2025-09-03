@@ -9,9 +9,10 @@ nonlinear Schrödinger equations.
 import torch
 import torch.jit
 from typing import Generic, TypeVar, List, Optional, Tuple
-from .lib.constants import PI, SIZE, DTYPE, DEVICE
+from .lib.constants import PI, SIZE, DTYPE, CDTYPE, DEVICE
 from .lib.operators import vectorized_fft, vectorized_fft_shift, complex_exp
 from .lib.utils import timing_context, validate_simulation_state, get_progress_tracker
+from .lib.logger import get_logger
 
 CrystalType = TypeVar('CrystalType')
 
@@ -47,26 +48,26 @@ class Solver(Generic[CrystalType]):
     
     def _initialize_rk4_coefficients(self):
         """Initialize RK4 integration coefficients."""
-        # RK4 coefficients for pump, signal, and idler
-        self.k1p = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k2p = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k3p = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k4p = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
+        # RK4 coefficients for pump, signal, and idler - Updated for higher precision
+        self.k1p = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k2p = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k3p = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k4p = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
         
-        self.k1s = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k2s = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k3s = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k4s = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
+        self.k1s = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k2s = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k3s = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k4s = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
         
-        self.k1i = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k2i = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k3i = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.k4i = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
+        self.k1i = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k2i = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k3i = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.k4i = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
         
         # Auxiliary arrays for calculations
-        self.auxp = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.auxs = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.auxi = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
+        self.auxp = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.auxs = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.auxi = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
     
     def _linear_operator(
         self,
@@ -98,12 +99,22 @@ class Solver(Generic[CrystalType]):
             Field after linear operator application
         """
         # Phase evolution: φ(ω) = ω·(1/vg - 1/vs) + 0.5·ω²·β₂ + ω³·β₃/6
-        phase = (z * frequency * (1/group_velocity - 1/self.fields.vs) + 
-                0.5 * z * frequency**2 * gvd + 
-                z * frequency**3 * tod / 6)
+        z_tensor = torch.tensor(z, dtype=DTYPE, device=DEVICE)
+        phase = (z_tensor * frequency * (1/group_velocity - 1/self.fields.vs) + 
+                0.5 * z_tensor * frequency**2 * gvd + 
+                z_tensor * frequency**3 * tod / 6)
         
-        # Apply phase shift and absorption
-        result = field * torch.exp(1j * phase - z * absorption / 2)
+        # Apply phase shift (like C++: separate phase and absorption)
+        result = field * torch.exp(1j * phase)
+        
+        # Apply absorption separately (like C++: * attenp)
+        absorption_tensor = torch.tensor(absorption, dtype=DTYPE, device=DEVICE)
+        absorption_factor = torch.exp(-z_tensor * absorption_tensor / 2)
+        result = result * absorption_factor
+        
+        # Debug: Check if linear operator is resetting fields to zero
+        # if z == 2.0 and field.abs().max() > 0:  # Only for first full dispersion step
+        #     print(f"🔍 DEBUG - Linear operator: input_max={field.abs().max():.6e}, output_max={result.abs().max():.6e}")
         
         return result
     
@@ -126,77 +137,99 @@ class Solver(Generic[CrystalType]):
         Δk = self.fields.dk
         
         # Three-wave mixing equations
+        # Convert z to tensor for torch.exp
+        z_tensor = torch.tensor(z, dtype=DTYPE, device=DEVICE)
+        
         # dAp/dz = iκp·As·Ai·exp(iΔk·z)
-        dAp_dz = 1j * κp * self.fields.As * self.fields.Ai * torch.exp(1j * Δk * z)
+        dAp_dz = 1j * κp * self.fields.As * self.fields.Ai * torch.exp(1j * Δk * z_tensor)
         
         # dAs/dz = iκs·Ap·Ai*·exp(-iΔk·z)
-        dAs_dz = 1j * κs * self.fields.Ap * torch.conj(self.fields.Ai) * torch.exp(-1j * Δk * z)
+        dAs_dz = 1j * κs * self.fields.Ap * torch.conj(self.fields.Ai) * torch.exp(-1j * Δk * z_tensor)
         
         # dAi/dz = iκi·Ap·As*·exp(-iΔk·z)
-        dAi_dz = 1j * κi * self.fields.Ap * torch.conj(self.fields.As) * torch.exp(-1j * Δk * z)
+        dAi_dz = 1j * κi * self.fields.Ap * torch.conj(self.fields.As) * torch.exp(-1j * Δk * z_tensor)
         
         return dAp_dz, dAs_dz, dAi_dz
     
     def _rk4_step(self, z: float, dz: float):
         """
-        Perform one RK4 integration step.
+        Perform one RK4 integration step (match C++ implementation exactly).
         
         Args:
             z: Current position [μm]
             dz: Step size [μm]
         """
-        # k1 = f(z, A)
+        # k1 = dAdz(z, A) - match C++ line 469
         k1p, k1s, k1i = self._nonlinear_operator(z)
         self.k1p.copy_(k1p)
         self.k1s.copy_(k1s)
         self.k1i.copy_(k1i)
         
-        # k2 = f(z + dz/2, A + k1·dz/2)
-        self.auxp.copy_(self.fields.Ap + 0.5 * self.k1p * dz)
-        self.auxs.copy_(self.fields.As + 0.5 * self.k1s * dz)
-        self.auxi.copy_(self.fields.Ai + 0.5 * self.k1i * dz)
+        # k2 = dAdz(z+dz/4, A+k1/2) - match C++ lines 473-475
+        self.auxp.copy_(self.fields.Ap + 0.5 * self.k1p)
+        self.auxs.copy_(self.fields.As + 0.5 * self.k1s)
+        self.auxi.copy_(self.fields.Ai + 0.5 * self.k1i)
         
-        k2p, k2s, k2i = self._nonlinear_operator(z + dz/2)
+        k2p, k2s, k2i = self._nonlinear_operator(z + dz/4)
         self.k2p.copy_(k2p)
         self.k2s.copy_(k2s)
         self.k2i.copy_(k2i)
         
-        # k3 = f(z + dz/2, A + k2·dz/2)
-        self.auxp.copy_(self.fields.Ap + 0.5 * self.k2p * dz)
-        self.auxs.copy_(self.fields.As + 0.5 * self.k2s * dz)
-        self.auxi.copy_(self.fields.Ai + 0.5 * self.k2i * dz)
+        # k3 = dAdz(z+dz/4, A+k2/2) - match C++ lines 479-481
+        self.auxp.copy_(self.fields.Ap + 0.5 * self.k2p)
+        self.auxs.copy_(self.fields.As + 0.5 * self.k2s)
+        self.auxi.copy_(self.fields.Ai + 0.5 * self.k2i)
         
-        k3p, k3s, k3i = self._nonlinear_operator(z + dz/2)
+        k3p, k3s, k3i = self._nonlinear_operator(z + dz/4)
         self.k3p.copy_(k3p)
         self.k3s.copy_(k3s)
         self.k3i.copy_(k3i)
         
-        # k4 = f(z + dz, A + k3·dz)
-        self.auxp.copy_(self.fields.Ap + self.k3p * dz)
-        self.auxs.copy_(self.fields.As + self.k3s * dz)
-        self.auxi.copy_(self.fields.Ai + self.k3i * dz)
+        # k4 = dAdz(z+dz/2, A+k3) - match C++ lines 485-487
+        self.auxp.copy_(self.fields.Ap + self.k3p)
+        self.auxs.copy_(self.fields.As + self.k3s)
+        self.auxi.copy_(self.fields.Ai + self.k3i)
         
-        k4p, k4s, k4i = self._nonlinear_operator(z + dz)
+        k4p, k4s, k4i = self._nonlinear_operator(z + dz/2)
         self.k4p.copy_(k4p)
         self.k4s.copy_(k4s)
         self.k4i.copy_(k4i)
         
-        # Update fields: A = A + (k1 + 2k2 + 2k3 + k4)·dz/6
-        self.fields.Ap.add_(dz/6 * (self.k1p + 2*self.k2p + 2*self.k3p + self.k4p))
-        self.fields.As.add_(dz/6 * (self.k1s + 2*self.k2s + 2*self.k3s + self.k4s))
-        self.fields.Ai.add_(dz/6 * (self.k1i + 2*self.k2i + 2*self.k3i + self.k4i))
+        # Update fields: A = A + (k1+k2+k3+k4)/6 * dz/2 - match C++ line 491-492
+        dz_tensor = torch.tensor(dz, dtype=DTYPE, device=DEVICE)
+        
+        # Debug logging
+        logger = get_logger()
+        logger.debug(f"🔍 RK4 step: z={z:.3f}, dz={dz:.3f}")
+        logger.debug(f"   Before update - Ap_max={self.fields.Ap.abs().max():.6e}")
+        
+        # Match C++: A = A + (k1+k2+k3+k4)/6 * dz/2
+        self.fields.Ap.add_((self.k1p + self.k2p + self.k3p + self.k4p) * dz_tensor / 12)
+        self.fields.As.add_((self.k1s + self.k2s + self.k3s + self.k4s) * dz_tensor / 12)
+        self.fields.Ai.add_((self.k1i + self.k2i + self.k3i + self.k4i) * dz_tensor / 12)
+        
+        logger.debug(f"   After update - Ap_max={self.fields.Ap.abs().max():.6e}")
     
-    def _dispersion_step(self, dz: float):
+    def _dispersion_step(self, dz: float, step_count: int = 0):
         """
         Apply dispersion compensation step.
         
         Args:
             dz: Step size [μm]
+            step_count: Current step count for debug output
         """
         # Transform to frequency domain
+        # if dz == 2.0:  # Only for first full dispersion step
+        #     print(f"🔍 DEBUG - Before FFT: Ap_max={self.fields.Ap.abs().max():.6e}")
+        
         self.fields.Awp = vectorized_fft(self.fields.Ap, inverse=False)
         self.fields.Aws = vectorized_fft(self.fields.As, inverse=False)
         self.fields.Awi = vectorized_fft(self.fields.Ai, inverse=False)
+        
+        # Note: Python FFT doesn't need scaling like C++ cuFFT
+        
+        # if dz == 2.0:  # Only for first full dispersion step
+        #     print(f"🔍 DEBUG - After FFT: Awp_max={self.fields.Awp.abs().max():.6e}")
         
         # Apply linear operators
         self.fields.Awp = self._linear_operator(
@@ -217,10 +250,14 @@ class Solver(Generic[CrystalType]):
             self.crystal.alpha_cri, dz
         )
         
-        # Transform back to time domain
-        self.fields.Ap = vectorized_fft(self.fields.Awp, inverse=True) / SIZE
-        self.fields.As = vectorized_fft(self.fields.Aws, inverse=True) / SIZE
-        self.fields.Ai = vectorized_fft(self.fields.Awi, inverse=True) / SIZE
+        # Transform back to time domain (no scaling needed)
+        self.fields.Ap = vectorized_fft(self.fields.Awp, inverse=True)
+        self.fields.As = vectorized_fft(self.fields.Aws, inverse=True)
+        self.fields.Ai = vectorized_fft(self.fields.Awi, inverse=True)
+        
+        # Debug: Print field values after dispersion step (reduced output)
+        # if dz == 2.0 and step_count < 5:  # Only for first few steps
+        #     print(f"🔍 DEBUG - After dispersion step: Ap_max={self.fields.Ap.abs().max():.6e}")
     
     def ssfm(self):
         """
@@ -228,30 +265,42 @@ class Solver(Generic[CrystalType]):
         
         This method combines linear (dispersion) and nonlinear
         (three-wave mixing) operators using operator splitting.
+        Matches C++ implementation: RK4(dz/2) -> Dispersion(dz) -> RK4(dz/2)
         """
         dz = self.crystal.dz
         
-        # SSFM: Linear(dz/2) -> Nonlinear(dz) -> Linear(dz/2)
-        for z in torch.arange(0, self.crystal.Lcr, dz, device=DEVICE):
-            # Linear step (half)
-            self._dispersion_step(dz/2)
+        # SSFM: Nonlinear(dz/2) -> Linear(dz) -> Nonlinear(dz/2) [C++ order]
+        z = 0.0
+        step_count = 0
+        while z < self.crystal.Lcr:
+            # Nonlinear step (half) - first RK4
+            self._rk4_step(z, dz/2)
             
-            # Nonlinear step (full)
-            self._rk4_step(z, dz)
+            # Linear step (full) - dispersion
+            self._dispersion_step(dz, step_count)
             
-            # Linear step (half)
-            self._dispersion_step(dz/2)
+            # Nonlinear step (half) - second RK4 (match C++ behavior)
+            self._rk4_step(z, dz/2)
+            
+            z += dz
+            step_count += 1
+            
+            # Safety check to prevent infinite loop
+            if step_count > 1000:
+                print(f"❌ ERROR: SSFM loop exceeded 1000 steps, breaking")
+                break
     
     def run_single_pass(self):
         """Run single pass through the crystal."""
         with timing_context("Single pass simulation"):
             self.ssfm()
     
-    def run_opo(self, save_round_trips: Optional[List[int]] = None):
+    def run_opo(self, num_round_trips: Optional[int] = None, save_round_trips: Optional[List[int]] = None):
         """
         Run full OPO simulation with multiple round trips.
         
         Args:
+            num_round_trips: Number of round trips to run (default: from constants)
             save_round_trips: List of round trips to save data
         """
         if save_round_trips is None:
@@ -259,11 +308,15 @@ class Solver(Generic[CrystalType]):
         
         from .lib.constants import NRT
         
+        # Use provided number of rounds or default from constants
+        if num_round_trips is None:
+            num_round_trips = NRT
+        
         # Initialize progress tracking
-        progress = get_progress_tracker(NRT, "OPO simulation")
+        progress = get_progress_tracker(num_round_trips, "OPO simulation")
         
         with timing_context("OPO simulation"):
-            for round_trip in range(NRT):
+            for round_trip in range(num_round_trips):
                 # Run SSFM through crystal
                 self.ssfm()
                 
@@ -276,16 +329,17 @@ class Solver(Generic[CrystalType]):
                         self.fields.As = self.cavity.apply_reflectivity(self.fields.As)
                     if self.fields.res_fields[2]:  # Idler resonant
                         self.fields.Ai = self.cavity.apply_reflectivity(self.fields.Ai)
-                    
-                    # Repump with continuous wave
-                    self.fields.cw_field(self.fields.power)
                 
-                # Save data at specified round trips
+                # Save data at specified round trips (BEFORE cw_field, like C++)
                 if round_trip in save_round_trips:
                     self._save_round_trip_data(round_trip)
                 
+                # Repump with continuous wave (AFTER saving, like C++)
+                if self.cavity:
+                    self.fields.cw_field(self.fields.power)
+                
                 # Validate simulation state
-                if round_trip % (NRT // 10) == 0:
+                if num_round_trips >= 10 and round_trip % (num_round_trips // 10) == 0:
                     if not validate_simulation_state(
                         self.fields.Ap, self.fields.As, self.fields.Ai, round_trip
                     ):

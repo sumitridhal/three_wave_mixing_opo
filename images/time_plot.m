@@ -37,7 +37,7 @@ time=0:dt:a*dt-dt;
 
 plot(time/10^(-12),intensity,'LineWidth',1); 
 xlabel('Time (ps)', 'Interpreter', 'latex')
- ylabel('Normalized Signal Intensity', 'Interpreter', 'latex')
+ylabel('Normalized Signal Intensity', 'Interpreter', 'latex')
 
 box on; grid on;
 

@@ -15,7 +15,8 @@ matplotlib>=3.5.0
 seaborn>=0.11.0
 
 # Progress bars and timing
-tqdm>=4.62.0
+tqdm>=4.64.0
+psutil>=5.9.0
 
 # Type hints and utilities
 typing-extensions>=4.0.0

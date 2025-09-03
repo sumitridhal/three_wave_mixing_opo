@@ -7,8 +7,9 @@ of the pump, signal, and idler electric fields.
 
 import torch
 import torch.jit
+import numpy as np
 from typing import Generic, TypeVar, Tuple, Optional
-from .lib.constants import PI, C, EPS0, SIZE, DTYPE, DEVICE
+from .lib.constants import PI, C, EPS0, SIZE, DTYPE, CDTYPE, DEVICE
 from .lib.operators import complex_linspace, fft_shift_1d, ifft_shift_1d
 from .lib.utils import timing_context
 
@@ -61,15 +62,15 @@ class EFields(Generic[CrystalType]):
     
     def _initialize_field_tensors(self):
         """Initialize field tensors with proper dimensions."""
-        # Complex field tensors
-        self.Ap = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)  # Pump
-        self.As = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)  # Signal
-        self.Ai = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)  # Idler
+        # Complex field tensors - Updated for higher precision
+        self.Ap = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)  # Pump
+        self.As = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)  # Signal
+        self.Ai = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)  # Idler
         
         # Frequency domain fields
-        self.Awp = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.Aws = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.Awi = torch.zeros(SIZE, dtype=torch.complex64, device=DEVICE)
+        self.Awp = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.Aws = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+        self.Awi = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
         
         # Time and frequency vectors
         self.t = torch.zeros(SIZE, dtype=DTYPE, device=DEVICE)
@@ -131,14 +132,17 @@ class EFields(Generic[CrystalType]):
         # Calculate field amplitudes using Poynting vector
         # I = (1/2) * n * ε₀ * c * |E|²
         # |E| = sqrt(2I / (n * ε₀ * c))
-        Ap0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.np * EPS0 * C), dtype=DTYPE))
-        As0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ns * EPS0 * C), dtype=DTYPE))
-        Ai0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ni * EPS0 * C), dtype=DTYPE))
+        Ap0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.np * EPS0 * C), dtype=DTYPE, device=DEVICE))
+        As0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ns * EPS0 * C), dtype=DTYPE, device=DEVICE))
+        Ai0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ni * EPS0 * C), dtype=DTYPE, device=DEVICE))
         
         # Initialize fields with constant amplitude
-        self.Ap = Ap0 * torch.ones(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.As = As0 * torch.ones(SIZE, dtype=torch.complex64, device=DEVICE)
-        self.Ai = Ai0 * torch.ones(SIZE, dtype=torch.complex64, device=DEVICE)
+        self.Ap = (Ap0 * torch.ones(SIZE, dtype=DTYPE, device=DEVICE)).to(CDTYPE)
+        # Only reset signal and idler to zeros if they are currently zeros (initial setup)
+        # During repumping, preserve the existing signal and idler fields
+        if torch.sum(torch.abs(self.As)) == 0 and torch.sum(torch.abs(self.Ai)) == 0:
+            self.As = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
+            self.Ai = torch.zeros(SIZE, dtype=CDTYPE, device=DEVICE)
         
         # print(f"CW fields initialized with power {power} W")
         # print(f"  Pump amplitude: {Ap0:.3e} V/μm")
@@ -156,25 +160,27 @@ class EFields(Generic[CrystalType]):
         intensity = power / (PI * self.waist**2)
         
         # Calculate field amplitudes
-        Ap0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.np * EPS0 * C), dtype=DTYPE))
-        As0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ns * EPS0 * C), dtype=DTYPE))
-        Ai0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ni * EPS0 * C), dtype=DTYPE))
+        Ap0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.np * EPS0 * C), dtype=DTYPE, device=DEVICE))
+        As0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ns * EPS0 * C), dtype=DTYPE, device=DEVICE))
+        Ai0 = torch.sqrt(torch.tensor(2.0 * intensity / (self.crystal.ni * EPS0 * C), dtype=DTYPE, device=DEVICE))
         
         # Gaussian pulse parameters
         # FWHM = 2 * sqrt(2 * ln(2)) * σ
         # σ = FWHM / (2 * sqrt(2 * ln(2)))
-        sigma = fwhm / (2 * torch.sqrt(torch.tensor(2.0 * torch.log(torch.tensor(2.0)), dtype=DTYPE)))
+        log2_val = torch.log(torch.tensor(2.0, dtype=DTYPE, device=DEVICE))
+        sigma = fwhm / (2 * torch.sqrt(2.0 * log2_val))
         
         # Time offset for pulse center
-        t0 = fwhm * torch.sqrt(torch.tensor(2.0, dtype=DTYPE)) / (2 * torch.sqrt(torch.tensor(2.0 * torch.log(torch.tensor(2.0, dtype=DTYPE)), dtype=DTYPE)))
+        sqrt2_val = torch.sqrt(torch.tensor(2.0, dtype=DTYPE, device=DEVICE))
+        t0 = fwhm * sqrt2_val / (2 * torch.sqrt(2.0 * log2_val))
         
         # Gaussian envelope
         envelope = torch.exp(-0.5 * ((self.t - t0) / sigma)**2)
         
         # Initialize fields with Gaussian envelope
-        self.Ap = Ap0 * envelope
-        self.As = As0 * envelope
-        self.Ai = Ai0 * envelope
+        self.Ap = (Ap0 * envelope).to(CDTYPE)
+        self.As = (As0 * envelope).to(CDTYPE)
+        self.Ai = (Ai0 * envelope).to(CDTYPE)
         
         print(f"Gaussian fields initialized with power {power} W, FWHM {fwhm} ps")
         print(f"  Pump amplitude: {Ap0:.3e} V/μm")
@@ -182,13 +188,14 @@ class EFields(Generic[CrystalType]):
         print(f"  Idler amplitude: {Ai0:.3e} V/μm")
         print(f"  Pulse width (σ): {sigma:.3f} ps")
     
-    def noise_generator(self, field: torch.Tensor, noise_level: float = 1e-6):
+    def noise_generator(self, field: torch.Tensor, noise_level: float = 1e-15):
         """
         Generate quantum noise for signal and idler fields.
+        This method generates noise with the same parameters as the C++ code.
         
         Args:
             field: Input field tensor
-            noise_level: Noise amplitude level
+            noise_level: Standard deviation of the noise (default: 1e-15 to match C++)
         """
         if field.dtype.is_complex:
             # Complex field: add noise to real and imaginary parts

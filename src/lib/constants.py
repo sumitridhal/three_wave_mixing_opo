@@ -19,9 +19,9 @@ PI: Final[float] = 3.141592653589793
 C: Final[float] = 299792458 * 1e6 / 1e12  # Speed of light [μm/ps]
 EPS0: Final[float] = 8.8541878128e-12 * 1e12 / 1e6  # Vacuum permittivity [W·ps/V²μm]
 
-# Data type definitions
-DTYPE = torch.float32
-CDTYPE = torch.complex64
+# Data type definitions - Updated for higher precision
+DTYPE = torch.float64        # 64-bit precision for real numbers
+CDTYPE = torch.complex128    # 64-bit precision for complex numbers
 
 # Device configuration
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')

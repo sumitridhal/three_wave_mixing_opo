@@ -537,3 +537,60 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 **Note**: This Python implementation prioritizes development speed and extensibility over raw performance. For production simulations requiring maximum performance, consider using the original CUDA implementation or hybrid approaches.
 
 **Star this repository** if you find it useful for your research or development work! ⭐
+
+## Plotting and Visualization
+
+The project includes comprehensive plotting utilities that replicate the MATLAB `time_plot.m` functionality in Python.
+
+### Automatic Last Round Trip Plotting
+
+The plotting system now automatically detects and plots the last generated simulation data, equivalent to the MATLAB script that plots the most recent round trip:
+
+```python
+from src.plotting import plot_last_round_trip_simple
+
+# Automatically plot the last generated signal data
+plot_last_round_trip_simple("output/mps", "signal")
+```
+
+Or use the command-line script:
+
+```bash
+# Plot last generated signal data (default: output/mps)
+python plot_last_generated.py
+
+# Plot last generated data from specific output directory
+python plot_last_generated.py output/cuda
+
+# Plot last generated pump field data
+python plot_last_generated.py output/mps pump
+```
+
+### Advanced Plotting Features
+
+The `OPOPlotter` class provides comprehensive plotting capabilities:
+
+```python
+from src.plotting import OPOPlotter
+
+plotter = OPOPlotter("output/mps")
+
+# Find the last available round trip
+last_round = plotter.find_last_round_trip("signal")
+
+# Plot time domain data
+plotter.plot_time_domain(last_round, "signal")
+
+# Plot spectrum
+plotter.plot_spectrum(last_round, "signal")
+
+# Compare multiple round trips
+plotter.plot_field_comparison([3500, 3700, 3900], "signal")
+```
+
+### Plot Types
+
+- **Time Domain Plots**: Show field intensity and phase over time (equivalent to MATLAB `time_plot.m`)
+- **Spectrum Plots**: Display frequency domain power spectrum
+- **Comparison Plots**: Compare fields across multiple round trips
+- **Automatic Detection**: Automatically finds and plots the last generated round trip

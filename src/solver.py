@@ -203,10 +203,10 @@ class Solver(Generic[CrystalType]):
         logger.debug(f"🔍 RK4 step: z={z:.3f}, dz={dz:.3f}")
         logger.debug(f"   Before update - Ap_max={self.fields.Ap.abs().max():.6e}")
         
-        # Match C++: A = A + (k1+k2+k3+k4)/6 * dz/2
-        self.fields.Ap.add_((self.k1p + self.k2p + self.k3p + self.k4p) * dz_tensor / 12)
-        self.fields.As.add_((self.k1s + self.k2s + self.k3s + self.k4s) * dz_tensor / 12)
-        self.fields.Ai.add_((self.k1i + self.k2i + self.k3i + self.k4i) * dz_tensor / 12)
+        # Match C++: A = A + (k1+2*k2+2*k3+k4)*dz/6
+        self.fields.Ap.add_((self.k1p + 2*self.k2p + 2*self.k3p + self.k4p) * dz_tensor / 6)
+        self.fields.As.add_((self.k1s + 2*self.k2s + 2*self.k3s + self.k4s) * dz_tensor / 6)
+        self.fields.Ai.add_((self.k1i + 2*self.k2i + 2*self.k3i + self.k4i) * dz_tensor / 6)
         
         logger.debug(f"   After update - Ap_max={self.fields.Ap.abs().max():.6e}")
     
@@ -226,7 +226,8 @@ class Solver(Generic[CrystalType]):
         self.fields.Aws = vectorized_fft(self.fields.As, inverse=False)
         self.fields.Awi = vectorized_fft(self.fields.Ai, inverse=False)
         
-        # Note: Python FFT doesn't need scaling like C++ cuFFT
+        # Note: PyTorch FFT functions are already properly normalized
+        # C++ cuFFT requires manual scaling, but PyTorch handles this automatically
         
         # if dz == 2.0:  # Only for first full dispersion step
         #     print(f"🔍 DEBUG - After FFT: Awp_max={self.fields.Awp.abs().max():.6e}")
